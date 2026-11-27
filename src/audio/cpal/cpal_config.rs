@@ -24,7 +24,13 @@ pub(crate) fn host() -> Result<Arc<cpal::Host>> {
             cpal::host_from_id(*id).map_err(|e| anyhow!("Audio Host Unavailable: {e}"))?
         }
         None => {
+            #[cfg(target_os = "linux")]
+            let host = cpal::host_from_id(HostId::PulseAudio)
+                .map_err(|e| anyhow!("Failed to Open PulseAudio host: {e}"))?;
+
+            #[cfg(not(target_os = "linux"))]
             let host = cpal::default_host();
+
             let _ = HOST_ID.set(host.id());
             host
         }
