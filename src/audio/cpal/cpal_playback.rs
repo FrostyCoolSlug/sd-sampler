@@ -1,15 +1,16 @@
 use crate::audio::backend::{AudioOutput, AudioSpecification, OpenOutputStream};
-use crate::audio::cpal::cpal_config::CpalConfiguration;
+use crate::audio::cpal::cpal_config::{check_host, CpalConfiguration};
 use anyhow::{Result, bail};
 use cpal::Stream;
 use cpal::traits::{DeviceTrait, StreamTrait};
 use log::{debug, warn};
-use rb::{Producer, RB, RbConsumer, RbInspector, RbProducer, SpscRb};
+use rb::{Producer, RbConsumer, RbError, RbInspector, RbProducer, SpscRb, RB};
 use rubato::audioadapter_buffers::direct::SequentialSliceOfVecs;
 use rubato::{Fft, FixedSync, Resampler};
 use std::panic::catch_unwind;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::sleep;
 use std::time::Duration;
 
 // Create a 50ms Buffer Size for playback, this should be short enough to ensure there aren't
@@ -144,6 +145,7 @@ impl OpenOutputStream for CpalPlayback {
 impl AudioOutput for CpalPlayback {
     fn write(&mut self, samples: &[f32]) -> Result<()> {
         if self.stream_closed.load(Ordering::Relaxed) {
+            check_host();
             bail!("Stream has been closed");
         }
 
@@ -226,11 +228,16 @@ impl AudioOutput for CpalPlayback {
         };
 
         let mut position = 0;
-        while let Some(written) = self
-            .buffer_producer
-            .write_blocking(out_samples.split_at(position).1)
-        {
-            position += written;
+        while position < out_samples.len() {
+            if self.stream_closed.load(Ordering::Relaxed) {
+                check_host();
+                bail!("Stream has been closed");
+            }
+            match self.buffer_producer.write(&out_samples[position..]) {
+                Ok(0) | Err(RbError::Full) => sleep(Duration::from_millis(2)),
+                Ok(written) => position += written,
+                Err(e) => bail!("Error writing to the playback buffer: {:?}", e),
+            }
         }
 
         Ok(())
@@ -258,7 +265,7 @@ impl AudioOutput for CpalPlayback {
             }
 
             // Wait briefly for samples to flush
-            std::thread::sleep(Duration::from_millis(5));
+            sleep(Duration::from_millis(5));
         }
 
         if let Some(stream) = &self.stream {
