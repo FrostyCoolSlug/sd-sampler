@@ -1,6 +1,7 @@
 //! This is lifted from the GoXLR Utility (audio.rs) with a couple of minor tweaks.
 
 use anyhow::Result;
+use crate::audio::cpal::cpal_config::{check_host, host};
 
 pub struct AudioSpecification {
     pub device: Option<String>,
@@ -33,10 +34,10 @@ pub trait AudioInput {
 
 pub(crate) fn get_output(spec: AudioSpecification) -> Result<Box<dyn AudioOutput>> {
     use crate::audio::cpal::cpal_playback::CpalPlayback;
-    CpalPlayback::open(spec)
+    CpalPlayback::open(spec).inspect_err(|_| check_host())
 }
 
 pub(crate) fn get_input(spec: AudioSpecification) -> Result<Box<dyn AudioInput>> {
     use crate::audio::cpal::cpal_record::CpalRecord;
-    CpalRecord::open(spec)
+    CpalRecord::open(spec).inspect_err(|_| check_host())
 }

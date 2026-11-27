@@ -1,6 +1,6 @@
 //! Ok, we need to fetch all the devices, use cpal for this..
 
-use crate::audio::cpal::cpal_config::host;
+use crate::audio::cpal::cpal_config::{check_host, host};
 use crate::globals::DEFAULT_DEVICE;
 use anyhow::Result;
 use cpal::Device;
@@ -18,6 +18,7 @@ struct DisplayDevice {
 pub fn sources() -> Value {
     let list = sources_list().unwrap_or_else(|e| {
         log::warn!("Unable to list sources: {e}");
+        check_host();
         vec![]
     });
 
@@ -40,6 +41,7 @@ pub fn sources() -> Value {
 pub fn sinks() -> Value {
     let list = sinks_list().unwrap_or_else(|e| {
         log::warn!("Unable to list sinks: {e}");
+        check_host();
         vec![]
     });
 
@@ -57,7 +59,7 @@ fn item(d: &DisplayDevice) -> Value {
 fn sinks_list() -> Result<Vec<DisplayDevice>> {
     let mut list: Vec<DisplayDevice> = vec![];
 
-    for device in host().output_devices()? {
+    for device in host()?.output_devices()? {
         list.push(get_device(device)?);
     }
     Ok(list)
@@ -66,7 +68,7 @@ fn sinks_list() -> Result<Vec<DisplayDevice>> {
 fn sources_list() -> Result<Vec<DisplayDevice>> {
     let mut list: Vec<DisplayDevice> = vec![];
 
-    for device in host().input_devices()? {
+    for device in host()?.input_devices()? {
         list.push(get_device(device)?);
     }
     Ok(list)
