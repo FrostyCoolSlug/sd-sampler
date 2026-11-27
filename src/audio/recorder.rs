@@ -17,6 +17,7 @@ use ebur128::{EbuR128, Mode};
 use hound::WavWriter;
 use log::{debug, error, info, warn};
 use rb::{Producer, RB, RbConsumer, RbError, RbProducer, SpscRb};
+use crate::audio::cpal::cpal_config::check_host;
 
 static NEXT_ID: AtomicU32 = AtomicU32::new(0);
 static READ_TIMEOUT: Duration = Duration::from_millis(100);
@@ -134,6 +135,12 @@ impl BufferedRecorder {
                         input = None;
                         self.is_ready.store(false, Ordering::Relaxed);
                         self.buffer.clear();
+
+                        // We need to fail anything that's in-flight
+                        self.producers.lock().unwrap().clear();
+
+                        // Check the host state, and reset if needed
+                        check_host();
                     }
                 }
             }
@@ -267,6 +274,7 @@ impl BufferedRecorder {
         // Now jump into the current 'live' audio. This is essentially a do-while loop, just to
         // make sure we don't lose the last 'chunk' of audio which may have been partially recorded
         // when the button was released.
+        let mut input_lost = false;
         loop {
             let samples = ring_buf_consumer.read_blocking_timeout(&mut read_buffer, READ_TIMEOUT);
             if let Ok(Some(samples)) = samples {
@@ -287,6 +295,13 @@ impl BufferedRecorder {
                     }
                 }
             }
+
+            if !self.producers.lock().unwrap().iter().any(|p| p.id == producer_id) {
+                error!("Audio input lost during recording, cancelling");
+                input_lost = true;
+                break;
+            }
+
             if state.stop.load(Ordering::Relaxed) {
                 break;
             }
@@ -295,6 +310,12 @@ impl BufferedRecorder {
         // Flush and Finalise the WAV file..
         writer.flush()?;
         writer.finalize()?;
+
+        if input_lost {
+            fs::remove_file(path)?;
+            self.del_producer(producer_id);
+            bail!("Audio input lost during recording, Cancelling.");
+        }
 
         // Before we do anything else, was any noise recorded?
         if !writing {
