@@ -1,10 +1,10 @@
 use crate::audio::backend::{AudioOutput, AudioSpecification, OpenOutputStream};
-use crate::audio::cpal::cpal_config::{check_host, CpalConfiguration};
+use crate::audio::cpal::cpal_config::{CpalConfiguration, check_host};
 use anyhow::{Result, bail};
 use cpal::Stream;
 use cpal::traits::{DeviceTrait, StreamTrait};
 use log::{debug, warn};
-use rb::{Producer, RbConsumer, RbError, RbInspector, RbProducer, SpscRb, RB};
+use rb::{Producer, RB, RbConsumer, RbError, RbInspector, RbProducer, SpscRb};
 use rubato::audioadapter_buffers::direct::SequentialSliceOfVecs;
 use rubato::{Fft, FixedSync, Resampler};
 use std::panic::catch_unwind;

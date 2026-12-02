@@ -10,6 +10,7 @@ use std::time::Duration;
 use std::{fs, vec};
 
 use super::backend::{AudioInput, AudioSpecification, get_input};
+use crate::audio::cpal::cpal_config::check_host;
 use crate::audio::ringbuffer::RingBuffer;
 use anyhow::{Result, bail};
 use atomic_float::AtomicF64;
@@ -17,7 +18,6 @@ use ebur128::{EbuR128, Mode};
 use hound::WavWriter;
 use log::{debug, error, info, warn};
 use rb::{Producer, RB, RbConsumer, RbError, RbProducer, SpscRb};
-use crate::audio::cpal::cpal_config::check_host;
 
 static NEXT_ID: AtomicU32 = AtomicU32::new(0);
 static READ_TIMEOUT: Duration = Duration::from_millis(100);
@@ -296,7 +296,13 @@ impl BufferedRecorder {
                 }
             }
 
-            if !self.producers.lock().unwrap().iter().any(|p| p.id == producer_id) {
+            if !self
+                .producers
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|p| p.id == producer_id)
+            {
                 error!("Audio input lost during recording, cancelling");
                 input_lost = true;
                 break;

@@ -1,7 +1,7 @@
 //! This is lifted from the GoXLR Utility (audio.rs) with a couple of minor tweaks.
 
+use crate::audio::cpal::cpal_config::check_host;
 use anyhow::Result;
-use crate::audio::cpal::cpal_config::{check_host, host};
 
 pub struct AudioSpecification {
     pub device: Option<String>,
