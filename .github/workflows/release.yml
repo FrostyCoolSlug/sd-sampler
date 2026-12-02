@@ -8,6 +8,7 @@ on:
 
 env:
   ID: com.frostycoolslug.sd-sampler.sdPlugin
+  BUNDLE: com.frostycoolslug.sd-sampler.streamDeckPlugin
 
 permissions:
   contents: write   # needed to create the release and tag
@@ -131,17 +132,17 @@ jobs:
 
           # Zip under a temp name, then move, so zip never touches the final filename
           (cd "$STAGE" && zip -qrX "$STAGE/out.zip" "$ID")
-          mv "$STAGE/out.zip" "out/$ID"
+          mv "$STAGE/out.zip" "out/$BUNDLE"
 
       - uses: actions/upload-artifact@v7
         with:
           name: plugin
-          path: out/${{ env.ID }}
+          path: out/${{ env.BUNDLE }}
 
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ needs.version.outputs.version }}
           target_commitish: ${{ github.sha }}
-          files: out/${{ env.ID }}
+          files: out/${{ env.BUNDLE }}
           generate_release_notes: true
           prerelease: ${{ contains(needs.version.outputs.version, '-') }}
