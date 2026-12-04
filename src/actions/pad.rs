@@ -91,6 +91,15 @@ pub struct Track {
 
     /// Linear gain that brings the file to -23dB LUFS EBU R128
     pub gain: f64,
+
+    /// User volume in percent (0 - 200), applied on top of the normalisation gain. Settings
+    /// saved before this existed don't have it, so fall back to 100%.
+    #[serde(default = "default_volume")]
+    pub volume: f64,
+}
+
+fn default_volume() -> f64 {
+    100.0
 }
 
 impl Track {
@@ -100,14 +109,16 @@ impl Track {
             start: 0.0,
             end: 100.0,
             gain,
+            volume: default_volume(),
         }
     }
 
     fn to_audio_file(&self, fade: Option<u32>) -> AudioFile {
+        let volume = self.volume.clamp(0.0, 200.0) / 100.0;
         AudioFile {
             file: self.file.clone().into(),
             fade_on_stop: fade,
-            gain: Some(self.gain),
+            gain: Some(self.gain * volume),
             start_pct: Some(self.start),
             stop_pct: Some(self.end),
         }
