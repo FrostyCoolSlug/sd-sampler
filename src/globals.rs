@@ -6,7 +6,7 @@
 use crate::actions::pad::push_samples_to_all_pads;
 use crate::engine::engine;
 use directories::BaseDirs;
-use log::{debug, info};
+use log::{debug, info, warn};
 use openaction::global_events::{DidReceiveGlobalSettingsEvent, GlobalEventHandler};
 use openaction::{OpenActionResult, async_trait, get_global_settings, set_global_settings};
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,14 @@ impl Globals {
 
         // Then set the Sample Path
         let sample_path = PathBuf::from(settings.samples_directory.clone());
-        let samples_changed = sample_path.exists() && sample_path != audio_engine.samples_dir();
+        if !sample_path.is_dir() {
+            warn!(
+                "Samples folder {:?} doesn't exist, still using {:?}",
+                sample_path,
+                audio_engine.samples_dir()
+            );
+        }
+        let samples_changed = sample_path.is_dir() && sample_path != audio_engine.samples_dir();
         if samples_changed {
             audio_engine.set_samples_dir(sample_path);
         }
