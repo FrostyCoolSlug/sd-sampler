@@ -3,6 +3,7 @@
 //! Honestly, there are only two of them, sample pre-buffer and sample location, and that second
 //! one is questionable :D
 
+use crate::actions::pad::push_samples_to_all_pads;
 use crate::engine::engine;
 use directories::BaseDirs;
 use log::{debug, info};
@@ -56,7 +57,7 @@ impl Globals {
     /// OpenDeck only sends `didReceiveGlobalSettings` to the side that *didn't* save the
     /// settings, so whenever the plugin saves them itself it must call this too, or the engine
     /// keeps running on the old values until the next restart.
-    pub fn apply(&self, settings: GlobalSettings) {
+    pub async fn apply(&self, settings: GlobalSettings) {
         info!("Loaded Settings: {:#?}", settings);
 
         // Ok, we need to start or fetch the audio engine at this point
@@ -64,7 +65,8 @@ impl Globals {
 
         // Then set the Sample Path
         let sample_path = PathBuf::from(settings.samples_directory.clone());
-        if sample_path.exists() {
+        let samples_changed = sample_path.exists() && sample_path != audio_engine.samples_dir();
+        if samples_changed {
             audio_engine.set_samples_dir(sample_path);
         }
 
@@ -83,6 +85,11 @@ impl Globals {
 
         // Store the settings for future lookups
         *self.current.lock().unwrap() = Some(settings);
+
+        // Let any open property inspector show what's in the new folder.
+        if samples_changed {
+            push_samples_to_all_pads().await;
+        }
     }
 }
 
@@ -116,7 +123,7 @@ impl GlobalEventHandler for Globals {
             settings
         };
 
-        self.apply(settings);
+        self.apply(settings).await;
         Ok(())
     }
 }
