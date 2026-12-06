@@ -50,39 +50,14 @@ impl Globals {
     pub fn current(&self) -> Option<GlobalSettings> {
         self.current.lock().unwrap().clone()
     }
-}
 
-#[async_trait]
-impl GlobalEventHandler for Globals {
-    async fn plugin_ready(&self) -> OpenActionResult<()> {
-        get_global_settings().await
-    }
-
-    async fn did_receive_global_settings(&self, e: Event) -> OpenActionResult<()> {
-        let settings = e.payload.settings;
-        let settings: GlobalSettings = serde_json::from_value(settings).unwrap_or_default();
-
+    /// Push the settings into the audio engine and remember them.
+    ///
+    /// OpenDeck only sends `didReceiveGlobalSettings` to the side that *didn't* save the
+    /// settings, so whenever the plugin saves them itself it must call this too, or the engine
+    /// keeps running on the old values until the next restart.
+    pub fn apply(&self, settings: GlobalSettings) {
         info!("Loaded Settings: {:#?}", settings);
-
-        let settings = if settings.samples_directory.is_empty() {
-            info!("Samples Directory not set, Setting Default");
-
-            let dir = BaseDirs::new().expect("Unable to Load Base Directories");
-            let data_dir = dir.data_dir();
-
-            let sample_path = data_dir.join("sd-sampler");
-            create_dir_all(&sample_path).expect("Failed to Create Directory");
-
-            let mut update = settings.clone();
-            update.samples_directory = sample_path.clone().into_string().expect("Failed");
-
-            debug!("Saving New Path: {:?}", sample_path);
-            set_global_settings(serde_json::to_value(&update)?).await?;
-
-            update
-        } else {
-            settings
-        };
 
         // Ok, we need to start or fetch the audio engine at this point
         let audio_engine = engine();
@@ -108,6 +83,40 @@ impl GlobalEventHandler for Globals {
 
         // Store the settings for future lookups
         *self.current.lock().unwrap() = Some(settings);
+    }
+}
+
+#[async_trait]
+impl GlobalEventHandler for Globals {
+    async fn plugin_ready(&self) -> OpenActionResult<()> {
+        get_global_settings().await
+    }
+
+    async fn did_receive_global_settings(&self, e: Event) -> OpenActionResult<()> {
+        let settings = e.payload.settings;
+        let settings: GlobalSettings = serde_json::from_value(settings).unwrap_or_default();
+
+        let settings = if settings.samples_directory.is_empty() {
+            info!("Samples Directory not set, Setting Default");
+
+            let dir = BaseDirs::new().expect("Unable to Load Base Directories");
+            let data_dir = dir.data_dir();
+
+            let sample_path = data_dir.join("sd-sampler");
+            create_dir_all(&sample_path).expect("Failed to Create Directory");
+
+            let mut update = settings.clone();
+            update.samples_directory = sample_path.clone().into_string().expect("Failed");
+
+            debug!("Saving New Path: {:?}", sample_path);
+            set_global_settings(serde_json::to_value(&update)?).await?;
+
+            update
+        } else {
+            settings
+        };
+
+        self.apply(settings);
         Ok(())
     }
 }
