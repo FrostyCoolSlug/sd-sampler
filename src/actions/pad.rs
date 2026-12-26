@@ -478,7 +478,13 @@ async fn datasource(event: &str) -> Option<Value> {
                 let mut settings = engine().to_global_settings();
                 settings.samples_directory = dir;
 
-                let _ = set_global_settings(settings).await;
+                if let Err(e) = set_global_settings(settings.clone()).await {
+                    warn!("Failed to save the samples folder: {e}");
+                    return None;
+                }
+
+                // We won't get a didReceiveGlobalSettings for our own save, so apply it here.
+                GLOBALS.apply(settings).await;
             }
             return None;
         }
@@ -524,6 +530,24 @@ pub async fn draw_all_pads(blink: bool) {
 
         // If we can't draw a pad, we can just fail quietly
         let _ = draw_pad(&instance, &settings, blink).await;
+    }
+}
+
+/// Sends a fresh sample list to every pad's property inspector, so an open one shows the
+/// contents of a newly chosen samples folder without needing a manual rescan.
+pub async fn push_samples_to_all_pads() {
+    let Ok(items) = blocking(|| Ok(samples(engine().samples()))).await else {
+        return;
+    };
+    let message = json!({ "event": "getSamples", "items": items });
+
+    let pads: Vec<InstanceId> = SETTINGS.lock().unwrap().keys().cloned().collect();
+    for instance_id in pads {
+        let Some(instance) = get_instance(instance_id).await else {
+            continue;
+        };
+
+        let _ = instance.send_to_property_inspector(&message).await;
     }
 }
 
