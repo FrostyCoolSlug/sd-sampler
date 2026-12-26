@@ -2,6 +2,7 @@
 import { computed, inject } from 'vue'
 
 import FieldRow from '@shared/components/FieldRow.vue'
+import Slider from '@shared/components/Slider.vue'
 import { basename } from '@shared/utils/helpers'
 import TrimSlider from './TrimSlider.vue'
 
@@ -18,6 +19,14 @@ const gainLabel = computed(() => `×${Number(props.track.gain).toFixed(2)}`)
 const trackPeaks = computed(
   () => (state.lists.getPeaks ?? []).find((p) => p.file === props.track.file)?.peaks,
 )
+
+// Tracks saved before per-track volume existed have no `volume`; they play at 100%.
+const volume = computed(() => props.track.volume ?? 100)
+
+const setVolume = (value) => {
+  props.track.volume = value
+  save()
+}
 
 const remove = () => {
   state.settings.tracks.splice(props.index, 1)
@@ -38,6 +47,15 @@ const remove = () => {
       <!-- Pass the live settings track so the thumbs write start/end into it,
            plus the async peaks separately (they're never persisted). -->
       <TrimSlider :track="track" :peaks="trackPeaks" />
+    </FieldRow>
+
+    <FieldRow label="Volume">
+      <Slider
+        :min="0" :max="200" :step="1"
+        :model-value="volume"
+        :format="(v) => `${v}%`"
+        @commit="setVolume"
+      />
     </FieldRow>
   </div>
 </template>

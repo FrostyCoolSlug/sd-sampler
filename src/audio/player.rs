@@ -325,10 +325,11 @@ impl Player {
                             continue;
                         }
 
-                        // Apply any gain to the samples..
+                        // Apply any gain to the samples, clamped so a boosted track hard-clips
+                        // at full scale rather than handing out-of-range values to the device.
                         if let Some(gain) = self.gain {
                             for sample in samples.iter_mut() {
-                                *sample *= gain as f32;
+                                *sample = (*sample * gain as f32).clamp(-1.0, 1.0);
                             }
                         }
 
