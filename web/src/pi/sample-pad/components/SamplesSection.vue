@@ -2,6 +2,7 @@
 import { computed, inject, ref, watch } from 'vue'
 
 import { basename } from '@shared/utils/helpers'
+import SampleDropdown from './SampleDropdown.vue'
 import TrackCard from './TrackCard.vue'
 
 const { state, set, ask } = inject('inspector')
@@ -45,13 +46,8 @@ const addSelected = () => {
 
     <template v-else>
       <div class="add">
-        <select v-model="selectedFile">
-          <template v-if="samples.length">
-            <option v-for="sample in samples" :key="sample.value" :value="sample.value">{{ sample.label }}</option>
-          </template>
-          <option v-else value="">No audio files found</option>
-        </select>
-        <button class="primary" :disabled="!samples.length" @click="addSelected">Add</button>
+        <SampleDropdown v-model="selectedFile" :files="samples" />
+        <button class="primary" :disabled="!selectedFile" @click="addSelected">Add</button>
         <button title="Rescan the samples folder" @click="ask('getSamples')">↻</button>
       </div>
       <p class="hint">From {{ globals.samples_directory || 'the default samples folder' }}: wav, ogg, flac or mp3.</p>
@@ -77,11 +73,6 @@ const addSelected = () => {
   display: flex;
   gap: 6px;
   margin-top: 10px;
-}
-
-.add select {
-  flex: 1;
-  min-width: 0;
 }
 
 button.primary {

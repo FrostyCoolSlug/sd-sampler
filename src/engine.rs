@@ -506,7 +506,7 @@ impl Engine {
         let dir = self.samples_dir();
 
         let mut out: Vec<String> = WalkDir::new(&dir)
-            .max_depth(4)
+            .max_depth(8)
             .into_iter()
             .filter_map(|e| e.ok())
             .filter(|e| e.file_type().is_file())
@@ -524,7 +524,15 @@ impl Engine {
                 e.path()
                     .strip_prefix(&dir)
                     .ok()
-                    .map(|p| p.to_string_lossy().into_owned())
+                    // Always use '/' so the property inspector can split folders the same way
+                    // on every OS. Windows accepts '/' when the path is joined back later.
+                    .map(|p| {
+                        let parts: Vec<String> = p
+                            .components()
+                            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                            .collect();
+                        parts.join("/")
+                    })
             })
             .collect();
 

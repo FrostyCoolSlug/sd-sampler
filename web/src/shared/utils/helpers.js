@@ -1,8 +1,8 @@
 /** A device list may be flat or grouped (a group is an item with `children`). Flatten to leaf options. */
 export const flatten = (items) => items.flatMap((item) => item.children || [item])
 
-/** Last path segment of a file path. */
-export const basename = (path) => String(path).split('/').pop()
+/** Last path segment of a file path (either separator, so older Windows paths work too). */
+export const basename = (path) => String(path).split(/[\\/]/).pop()
 
 /** Human duration: 500 -> "500 ms", 1200 -> "1.2 s", 2000 -> "2 s". */
 export const formatMs = (ms) => {
